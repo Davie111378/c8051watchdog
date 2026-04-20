@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C8051F020 看门狗定时器监控器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+            background-color: #0f0f23;
+            color: #00d4ff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .container {
+            display: flex;
+            min-height: 100vh;
+        }
+        .left-panel {
+            flex: 3;
+            padding: 20px;
+            border-right: 2px solid #16213e;
+            overflow-y: auto;
+        }
+        .right-panel {
+            flex: 2;
+            background-color: #0a192f;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        .title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #00d4ff;
+            text-align: center;
+            padding: 10px;
+            margin-bottom: 20px;
+        }
+        .group-box {
+            background-color: #0f0f23;
+            border: 2px solid #16213e;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            padding: 15px;
+        }
+        .group-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #16213e;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            align-items: center;
+        }
+        .grid-2 { grid-template-columns: 1fr 1fr; }
+        .lcd {
+            background-color: #0a0a1e;
+            border: 2px solid #16213e;
+            color: #00ff9d;
+            font-family: 'Consolas', monospace;
+            font-size: 20px;
+            padding: 8px;
+            text-align: right;
+            border-radius: 5px;
+        }
+        .lcd-large {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .hex-display {
+            font-size: 22px;
+            color: #e94560;
+            font-weight: bold;
+            font-family: 'Consolas', monospace;
+        }
+        .bin-display {
+            font-size: 18px;
+            color: #00d4ff;
+            font-family: 'Consolas', monospace;
+        }
+        .timeout-display {
+            font-size: 18px;
+            color: #ff9500;
+        }
+        .formula-display {
+            font-size: 14px;
+            color: #888;
+            font-style: italic;
+        }
+        .feed-status {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 10px;
+        }
+        .feed-icon { font-size: 36px; }
+        .feed-text { font-size: 20px; font-weight: bold; }
+        .feed-reason { font-size: 14px; color: #888; }
+        .counter-bar-container {
+            height: 70px;
+            background-color: #1a1a2e;
+            border-radius: 8px;
+            border: 2px solid #16213e;
+            position: relative;
+            overflow: hidden;
+        }
+        .counter-bar-canvas { width: 100%; height: 100%; }
+        .percent-label {
+            font-size: 36px;
+            font-weight: bold;
+            color: #00ff9d;
+            text-align: center;
+            margin: 10px 0;
+        }
+        .bit-display {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 5px;
+            text-align: center;
+        }
+        .bit-cell {
+            background-color: #16213e;
+            border-radius: 4px;
+            padding: 8px;
+        }
+        .bit-header { font-size: 12px; font-weight: bold; color: #00d4ff; }
+        .bit-value {
+            font-size: 28px;
+            font-family: 'Consolas', monospace;
+            font-weight: bold;
+            padding: 5px;
+        }
+        .status-indicator {
+            font-size: 20px;
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            border: 2px solid;
+        }
+        .status-active {
+            color: #ff0000;
+            background-color: #2d1f1f;
+            border-color: #ff0000;
+        }
+        .status-inactive {
+            color: #888;
+            background-color: #1a1a2e;
+            border-color: #555;
+        }
+        .log-container {
+            background-color: #1a1a2e;
+            border: 2px solid #16213e;
+            border-radius: 5px;
+            height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            font-family: 'Consolas', 'Microsoft YaHei', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .log-entry { margin-bottom: 3px; }
+        .btn {
+            background-color: #0f3460;
+            color: white;
+            border: 2px solid #00d4ff;
+            border-radius: 6px;
+            padding: 10px 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .btn:hover {
+            background-color: #00d4ff;
+            color: #0f0f23;
+        }
+        .btn:active {
+            background-color: #e94560;
+            border-color: #e94560;
+        }
+        .btn:disabled {
+            background-color: #2a2a3e;
+            color: #666;
+            border-color: #444;
+            cursor: not-allowed;
+        }
+        .btn-demo {
+            min-height: 46px;
+            font-size: 15px;
+            margin-bottom: 8px;
+            text-align: left;
+        }
+        .btn-feed {
+            background-color: #00ff9d;
+            color: #0f0f23;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .btn-de {
+            background-color: #ff9500;
+            color: black;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .btn-ad {
+            background-color: #e94560;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .btn-ff {
+            background-color: #ff0000;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .btn-reset {
+            width: 100%;
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #e94560;
+            border-color: #e94560;
+        }
+        .btn-demo-mode {
+            background-color: #2d5a27;
+            color: #00ff9d;
+            border-color: #00ff9d;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .slider {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 8px;
+            background: #0f3460;
+            border-radius: 4px;
+            outline: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #00d4ff;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .input-field {
+            background-color: #1a1a2e;
+            color: #00ff9d;
+            border: 2px solid #00d4ff;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+        }
+        .bit-btn {
+            width: 70px;
+            height: 50px;
+            font-size: 20px;
+            font-weight: bold;
+            font-family: 'Consolas', monospace;
+        }
+        .bit-btn-0 { background-color: #16213e; color: #666; }
+        .bit-btn-1 { background-color: #0f3460; color: #00d4ff; }
+        .bit-btn-bit4-0 { background-color: #1a1a2e; color: #666; }
+        .bit-btn-bit4-1 { background-color: #2d5a27; color: #00ff9d; }
+        .bit-btn-bit7-0 { background-color: #16213e; color: #666; }
+        .bit-btn-bit7-1 { background-color: #3d0000; color: #ff0000; }
+        .speed-label {
+            color: #00ff9d;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .cmd-result {
+            color: #ffd700;
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            padding: 10px;
+        }
+        .info-text {
+            color: #cccccc;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .btn-row-center {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .flex-1 { flex: 1; }
+        .warning-box {
+            color: #ff0000;
+            font-weight: bold;
+        }
+        @keyframes flash-red {
+            0%, 100% { background-color: #1a1a2e; }
+            50% { background-color: #ff0000; }
+        }
+        .flash-reset {
+            animation: flash-red 0.3s ease-in-out;
+        }
+        @keyframes flash-green {
+            0%, 100% { background-color: #1a1a2e; border-color: #16213e; }
+            50% { background-color: #00ff9d; border-color: #00ff9d; }
+        }
+        .flash-feed {
+            animation: flash-green 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="left-panel" id="leftPanel">
+            <h1 class="title">🔒 C8051F020 看门狗定时器监控器</h1>
+            
+            <div class="group-box">
+                <div class="group-title">硬件参数寄存器</div>
+                <div class="grid">
+                    <div>21位计数器:</div>
+                    <div class="lcd" id="lcdCounter">0</div>
+                    <div>剩余周期:</div>
+                    <div class="lcd" id="lcdRemain">0</div>
+                </div>
+                <div class="grid" style="margin-top: 10px;">
+                    <div>系统时钟:</div>
+                    <div class="lcd" id="lcdSysclk">0</div>
+                    <div>WDTCN(0xFF):</div>
+                    <div class="hex-display" id="wdtcnHex">0x17</div>
+                </div>
+                <div class="grid" style="margin-top: 10px;">
+                    <div></div>
+                    <div class="bin-display" id="wdtcnBin">00010111b</div>
+                    <div>超时阈值:</div>
+                    <div class="timeout-display" id="timeoutLimit">1,048,576 周期</div>
+                </div>
+                <div class="formula-display" id="formula" style="margin-top: 5px;">公式: 4^(3+7) = 1,048,576</div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">喂狗条件检查器</div>
+                <div class="feed-status">
+                    <span class="feed-icon" id="feedIcon">🔴</span>
+                    <div>
+                        <div class="feed-text" id="feedText" style="color: #ff0000;">喂狗无效</div>
+                        <div class="feed-reason" id="feedReason">位4=0 (WDT未活动)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">21位计数器可视化</div>
+                <div class="counter-bar-container" id="counterBarContainer">
+                    <canvas id="counterBarCanvas" class="counter-bar-canvas"></canvas>
+                </div>
+                <div class="percent-label" id="percentLabel">0.00%</div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">WDTCN 位域解析</div>
+                <div class="bit-display" id="bitDisplay"></div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">看门狗状态</div>
+                <div class="status-indicator status-active" id="statusIndicator">🔴 活动中</div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">操作日志</div>
+                <div class="log-container" id="logContainer"></div>
+            </div>
+        </div>
+
+        <div class="right-panel" id="rightPanel">
+            <div class="group-box">
+                <div class="group-title">🎬 操作步骤</div>
+                <button class="btn btn-demo" onclick="runDemo1()">🔵 演示1：位4=1，喂狗复位；位4=0，无法计时</button>
+                <button class="btn btn-demo" onclick="runDemo2()">🟠 演示2：0xDE → 0xAD 禁止（间隔窗口内）</button>
+                <button class="btn btn-demo" onclick="runDemo3()">🔴 演示3：0xFF使得不可禁止，MCU才能复位</button>
+                <button class="btn btn-demo" onclick="runDemo4()">🟢 演示4：修改超时间隔</button>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">演示速度</div>
+                <div class="slider-container">
+                    <span>慢</span>
+                    <input type="range" class="slider" id="speedSlider" min="1" max="5000" value="1000" onchange="changeSpeed(this.value)">
+                    <span>快</span>
+                </div>
+                <div class="speed-label" id="speedLabel">当前: 1000倍</div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">系统配置</div>
+                <div class="grid-2">
+                    <div>系统频率 (MHz):</div>
+                    <input type="number" class="input-field" id="freqSpin" value="24" min="0.1" max="100" step="1" onchange="changeFreq(this.value)">
+                </div>
+                <div class="formula-display" id="clkPeriod" style="margin-top: 5px;">时钟周期: 41.67 ns</div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">位控制 (点击切换 0↔1)</div>
+                <div class="grid" id="bitControls"></div>
+            </div>
+
+            <div class="group-box">
+                <div class="group-title">命令输入</div>
+                <button class="btn btn-demo-mode" id="demoModeBtn" onclick="toggleDemoMode()">🎓 教学演示模式: 开启</button>
+                <div class="btn-row-center" style="margin: 10px 0;">
+                    <button class="btn btn-feed" onclick="sendCmd(0xA5)">0xA5 喂狗</button>
+                    <button class="btn btn-de" onclick="sendCmd(0xDE)">0xDE 禁止(1)</button>
+                    <button class="btn btn-ad" id="btnAd" onclick="sendCmd(0xAD)" disabled>0xAD 禁止(2)</button>
+                    <button class="btn btn-ff" onclick="sendCmd(0xFF)">0xFF 锁定</button>
+                </div>
+                <div class="btn-row">
+                    <input type="text" class="input-field" id="customCmd" placeholder="A5, DE, AD, FF" maxlength="2" style="flex:1;">
+                    <button class="btn" onclick="sendCustomCmd()">发送</button>
+                </div>
+                <div class="cmd-result" id="cmdResult">等待命令...</div>
+            </div>
+
+            <button class="btn btn-reset" onclick="resetMcu()">↺ MCU 复位</button>
+
+            <div class="group-box" style="margin-top: 15px;">
+                <div class="group-title">硬件规则说明</div>
+                <div class="info-text">
+                    <b>位4(状态):</b>0=不活动(冻结,不计时); 1=活动(计时,需喂狗)<br>
+                    <span class="warning-box">【关键】位4=0时喂狗(0xA5)被硬件忽略，不会复位！</span><br>
+                    <span class="warning-box">【关键】位4=1时必须喂狗，超时→系统复位！</span><br>
+                    <b>位4: 0→1时计数器清零，重新从头计时</b><br><br>
+                    <b>位7(锁定):</b>1=锁定; 0=未锁定<br>
+                    <b>位7=1后 0xA5仍可喂狗！锁定只阻止0xDE/0xAD禁止序列</b><br>
+                    <b>位2-0:</b>超时阈值 000~111<br>
+                    <b>0xDE→0xAD:</b>禁止序列，成功则位4清0 (位7=1时被忽略)<br>
+                    <b>0xFF:</b>锁定命令,位7置1,不可逆直到复位
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const wdtCore = {
+            sysclk: 24000000,
+            speedFactor: 1000,
+            running: false,
+            enabled: true,
+            locked: false,
+            counter: 0,
+            wdtcnValue: 0x17,
+            totalSysclk: 0,
+            disableStep: 0,
+            disableDeadline: 0,
+            disableDeadlineTime: 0,
+            disableWindowSeconds: 5.0,
+            animationId: null,
+            lastEmitTime: 0
+        };
+
+        let countdownTimer = null;
+        let countdownRemaining = 0;
+
+        function initBitDisplay() {
+            const bitDisplay = document.getElementById('bitDisplay');
+            const headers = ['位7<br>(锁定)', '位6', '位5', '位4<br>(状态)', '位3', '位2', '位1', '位0'];
+            bitDisplay.innerHTML = '';
+            headers.forEach((h, i) => {
+                const cell = document.createElement('div');
+                cell.className = 'bit-cell';
+                cell.innerHTML = `<div class="bit-header">${h}</div><div class="bit-value" id="bitValue${7-i}">0</div>`;
+                bitDisplay.appendChild(cell);
+            });
+        }
+
+        function initBitControls() {
+            const bitControls = document.getElementById('bitControls');
+            const bitPositions = [7, 4, 2, 1, 0];
+            const bitLabels = ['位7<br>锁定', '位4<br>状态', '位2<br>超时2', '位1<br>超时1', '位0<br>超时0'];
+            bitControls.innerHTML = '';
+            bitPositions.forEach((pos, idx) => {
+                const lbl = document.createElement('div');
+                lbl.style.textAlign = 'center';
+                lbl.style.fontSize = '13px';
+                lbl.style.color = '#00d4ff';
+                lbl.style.fontWeight = 'bold';
+                lbl.innerHTML = bitLabels[idx];
+                bitControls.appendChild(lbl);
+                
+                const btn = document.createElement('button');
+                btn.className = 'btn bit-btn';
+                btn.id = `bitBtn${pos}`;
+                const val = (wdtCore.wdtcnValue >> pos) & 1;
+                btn.textContent = val;
+                updateBitBtnStyle(btn, pos, val);
+                btn.onclick = () => toggleBit(pos);
+                bitControls.appendChild(btn);
+            });
+        }
+
+        function updateBitBtnStyle(btn, pos, val) {
+            btn.className = 'btn bit-btn';
+            if (pos === 7) {
+                btn.style.backgroundColor = val ? '#3d0000' : '#16213e';
+                btn.style.color = val ? '#ff0000' : '#666';
+            } else if (pos === 4) {
+                btn.style.backgroundColor = val ? '#2d5a27' : '#1a1a2e';
+                btn.style.color = val ? '#00ff9d' : '#666';
+            } else {
+                btn.style.backgroundColor = val ? '#0f3460' : '#16213e';
+                btn.style.color = val ? '#00d4ff' : '#666';
+            }
+            btn.textContent = val;
+        }
+
+        function calculateTimeout() {
+            const n = wdtCore.wdtcnValue & 0x07;
+            return Math.pow(4, 3 + n);
+        }
+
+        function updateWdtcnDisplay() {
+            const value = wdtCore.wdtcnValue;
+            document.getElementById('wdtcnHex').textContent = `0x${value.toString(16).toUpperCase().padStart(2, '0')}`;
+            document.getElementById('wdtcnBin').textContent = value.toString(2).padStart(8, '0') + 'b';
+            
+            for (let i = 0; i < 8; i++) {
+                const bit = (value >> (7 - i)) & 1;
+                const el = document.getElementById(`bitValue${i}`);
+                el.textContent = bit;
+                
+                let color, bg;
+                if (i === 4) {
+                    color = bit ? '#00ff9d' : '#666';
+                    bg = bit ? '#2d5a27' : '#1a1a2e';
+                } else if (i === 7) {
+                    color = bit ? '#ff0000' : '#00d4ff';
+                    bg = bit ? '#3d0000' : '#16213e';
+                } else {
+                    color = bit ? '#00d4ff' : '#666';
+                    bg = '#16213e';
+                }
+                el.style.color = color;
+                el.parentElement.style.backgroundColor = bg;
+            }
+            
+            const bitPositions = [7, 4, 2, 1, 0];
+            bitPositions.forEach(pos => {
+                const btn = document.getElementById(`bitBtn${pos}`);
+                const val = (value >> pos) & 1;
+                updateBitBtnStyle(btn, pos, val);
+            });
+            
+            updateTimeoutDisplay();
+        }
+
+        function updateTimeoutDisplay() {
+            const n = wdtCore.wdtcnValue & 0x07;
+            const limit = Math.pow(4, 3 + n);
+            const timeoutSec = limit / wdtCore.sysclk;
+            let timeStr;
+            if (timeoutSec < 0.001) {
+                timeStr = `${(timeoutSec * 1e6).toFixed(2)} μs`;
+            } else if (timeoutSec < 1) {
+                timeStr = `${(timeoutSec * 1e3).toFixed(2)} ms`;
+            } else {
+                timeStr = `${timeoutSec.toFixed(2)} s`;
+            }
+            document.getElementById('timeoutLimit').textContent = `${limit.toLocaleString()} 周期 (${timeStr})`;
+            document.getElementById('formula').textContent = `4^(3+${n})=${limit.toLocaleString()} @ ${wdtCore.sysclk / 1e6}MHz`;
+        }
+
+        function log(msg, type = 'info') {
+            const container = document.getElementById('logContainer');
+            const ts = new Date().toTimeString().split(' ')[0];
+            let color = '#00d4ff';
+            if (msg.includes('复位') || msg.includes('超时')) color = '#ff0000';
+            else if (msg.includes('喂狗')) color = '#00ff9d';
+            else if (msg.includes('禁止')) color = '#ff9500';
+            else if (msg.includes('锁定')) color = '#e94560';
+            
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span style="color:${color};">[${ts}] ${msg}</span>`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function setSpeed(factor) {
+            wdtCore.speedFactor = parseInt(factor);
+        }
+
+        function changeSpeed(value) {
+            setSpeed(value);
+            document.getElementById('speedLabel').textContent = `当前: ${value}倍`;
+        }
+
+        function setSysclk(hz) {
+            wdtCore.sysclk = parseInt(hz);
+        }
+
+        function changeFreq(mhz) {
+            setSysclk(parseFloat(mhz) * 1e6);
+            const periodNs = 1e9 / wdtCore.sysclk;
+            document.getElementById('clkPeriod').textContent = `时钟周期: ${periodNs.toFixed(2)} ns`;
+            log(`系统频率设置为 ${mhz} MHz, 周期=${periodNs.toFixed(2)}ns`);
+            updateTimeoutDisplay();
+        }
+
+        function setTimeoutBits(bits) {
+            if ((wdtCore.wdtcnValue & 0x80) && bits !== (wdtCore.wdtcnValue & 0x07)) {
+                return false;
+            }
+            if (!wdtCore.locked && bits >= 0 && bits <= 7) {
+                wdtCore.wdtcnValue = (wdtCore.wdtcnValue & 0xF8) | bits;
+                updateWdtcnDisplay();
+                return true;
+            }
+            return false;
+        }
+
+        function setBit4(active) {
+            if (active) {
+                wdtCore.counter = 0;
+                wdtCore.enabled = true;
+                wdtCore.wdtcnValue |= 0x10;
+            } else {
+                wdtCore.enabled = false;
+                wdtCore.wdtcnValue &= ~0x10;
+            }
+            updateWdtcnDisplay();
+            updateStatus(active ? '活动中' : '已停止', active);
+        }
+
+        function setBit7(lock) {
+            if (lock) {
+                wdtCore.locked = true;
+                wdtCore.wdtcnValue |= 0x80;
+                updateWdtcnDisplay();
+                return true;
+            }
+            return false;
+        }
+
+        function writeWdtcn(value) {
+            if (value === 0xA5) {
+                if (!wdtCore.enabled) {
+                    return "0xA5:无效!位4=0(WDT未活动,硬件忽略)";
+                }
+                wdtCore.counter = 0;
+                flashFeed();
+                log(`✅ 喂狗成功 @SYSCLK=${wdtCore.totalSysclk}`);
+                return "0xA5:喂狗成功,计数器清零";
+            }
+
+            if (wdtCore.locked && value !== 0xA5 && value !== 0xFF) {
+                return "位7=1(锁定):0xDE/0xAD被硬件忽略";
+            }
+
+            if (value === 0xDE && wdtCore.disableStep === 0 && !wdtCore.locked) {
+                wdtCore.disableStep = 1;
+                if (wdtCore.disableWindowSeconds > 0) {
+                    wdtCore.disableDeadlineTime = Date.now() + wdtCore.disableWindowSeconds * 1000;
+                    const windowMs = wdtCore.disableWindowSeconds * 1000;
+                    startCountdown(windowMs / 50);
+                    return `0xDE:禁止序列启动,等待0xAD (演示窗口:${wdtCore.disableWindowSeconds}秒)`;
+                } else {
+                    wdtCore.disableDeadline = wdtCore.totalSysclk + 4;
+                    startCountdown(4);
+                    return "0xDE:禁止序列启动,等待0xAD (真实硬件:4周期)";
+                }
+            } else if (value === 0xAD && wdtCore.disableStep === 1) {
+                let success = false;
+                if (wdtCore.disableWindowSeconds > 0) {
+                    if (Date.now() <= wdtCore.disableDeadlineTime) {
+                        success = true;
+                    }
+                } else {
+                    if (wdtCore.totalSysclk <= wdtCore.disableDeadline) {
+                        success = true;
+                    }
+                }
+
+                if (success) {
+                    wdtCore.enabled = false;
+                    wdtCore.disableStep = 2;
+                    const oldVal = wdtCore.wdtcnValue;
+                    wdtCore.wdtcnValue &= ~0x10;
+                    updateWdtcnDisplay();
+                    updateStatus('已停止', false);
+                    stopCountdown();
+                    return `0xAD:禁止成功,位4:${(oldVal >> 4) & 1}->0`;
+                } else {
+                    wdtCore.disableStep = 0;
+                    stopCountdown();
+                    return "0xAD:禁止失败,超时";
+                }
+            } else if (value === 0xFF) {
+                const oldVal = wdtCore.wdtcnValue;
+                wdtCore.locked = true;
+                wdtCore.wdtcnValue |= 0x80;
+                updateWdtcnDisplay();
+                return `0xFF:锁定成功,位7:${(oldVal >> 7) & 1}->1`;
+            }
+
+            return `0x${value.toString(16).toUpperCase().padStart(2,'0')}:无操作`;
+        }
+
+        function startCountdown(ticks) {
+            stopCountdown();
+            countdownRemaining = Math.floor(ticks);
+            document.getElementById('btnAd').disabled = false;
+            if (wdtCore.disableWindowSeconds > 0) {
+                document.getElementById('cmdResult').textContent = `⏱️ 教学窗口激活: ${wdtCore.disableWindowSeconds}秒 | 请点击 0xAD`;
+            } else {
+                document.getElementById('cmdResult').textContent = `⚡ 真实窗口激活: 4周期 | 截止SYSCLK:${wdtCore.disableDeadline}`;
+            }
+            
+            countdownTimer = setInterval(() => {
+                countdownRemaining--;
+                if (countdownRemaining <= 0) {
+                    stopCountdown();
+                    if (wdtCore.disableWindowSeconds > 0) {
+                        document.getElementById('cmdResult').textContent = "⏱️ 教学窗口: 已关闭";
+                    } else {
+                        document.getElementById('cmdResult').textContent = "⚡ 4周期窗口: 已关闭";
+                    }
+                    if (wdtCore.disableStep === 1) {
+                        log("❌ 禁止窗口过期");
+                        wdtCore.disableStep = 0;
+                    }
+                }
+            }, 50);
+        }
+
+        function stopCountdown() {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            document.getElementById('btnAd').disabled = true;
+        }
+
+        function sendCmd(cmd) {
+            const result = writeWdtcn(cmd);
+            if (result) {
+                log(result);
+                document.getElementById('cmdResult').textContent = result;
+            }
+            updateWdtcnDisplay();
+
+            if (cmd === 0xAD && result.includes('成功')) {
+                stopCountdown();
+            }
+        }
+
+        function sendCustomCmd() {
+            const text = document.getElementById('customCmd').value.trim();
+            if (!text) return;
+            try {
+                const val = parseInt(text, 16);
+                if (val >= 0 && val <= 0xFF) {
+                    sendCmd(val);
+                    document.getElementById('customCmd').value = '';
+                } else {
+                    document.getElementById('cmdResult').textContent = "错误:超出8位";
+                }
+            } catch (e) {
+                document.getElementById('cmdResult').textContent = "错误:无效十六进制";
+            }
+        }
+
+        function resetWdt() {
+            wdtCore.counter = 0;
+            wdtCore.totalSysclk = 0;
+            wdtCore.enabled = true;
+            wdtCore.locked = false;
+            wdtCore.disableStep = 0;
+            wdtCore.disableDeadlineTime = 0;
+            wdtCore.wdtcnValue = 0x17;
+            updateWdtcnDisplay();
+            updateStatus('复位后自动活动', true);
+        }
+
+        function resetMcu() {
+            log("↺ MCU复位:位7清0,位4置1,位2-0=111");
+            resetWdt();
+            stopCountdown();
+            document.getElementById('cmdResult').textContent = "复位完成,WDTCN=0x17";
+        }
+
+        function toggleBit(pos) {
+            if (pos >= 0 && pos <= 2) {
+                const mask = 1 << pos;
+                const oldBits = wdtCore.wdtcnValue & 0x07;
+                const newBits = oldBits ^ mask;
+                setTimeoutBits(newBits);
+                log(`位${pos}:翻转,位2-0=${newBits.toString(2).padStart(3,'0')}b`);
+            } else if (pos === 4) {
+                const current = (wdtCore.wdtcnValue >> 4) & 1;
+                const newState = !current;
+                setBit4(newState);
+                if (newState) {
+                    log("位4:0→1 (WDT活动! 计数器清零,从头计时)");
+                } else {
+                    log("位4:1→0 (WDT停止! 计数器冻结,喂狗被忽略)");
+                }
+            } else if (pos === 7) {
+                const current = (wdtCore.wdtcnValue >> 7) & 1;
+                if (current === 0) {
+                    setBit7(true);
+                    log("位7:0→1 (锁定! 只能通过复位清0)");
+                } else {
+                    log("❌ 位7=1已锁定! 软件无法清0,请使用MCU复位");
+                    alert("位7已被锁定!\n\n真实硬件中:\n• 写0xFF后位7置1\n• 软件无法清0\n• 只能通过芯片复位(POR/RST)恢复\n\n请点击【MCU复位】按钮");
+                }
+            }
+        }
+
+        function toggleDemoMode() {
+            const btn = document.getElementById('demoModeBtn');
+            if (wdtCore.disableWindowSeconds > 0) {
+                wdtCore.disableWindowSeconds = 0;
+                btn.textContent = "⚡ 真实硬件模式 (4周期窗口)";
+                btn.style.backgroundColor = "#3d0000";
+                btn.style.color = "#ff0000";
+                btn.style.borderColor = "#ff0000";
+                log("⚠️ 真实硬件模式: 禁用窗口=4周期");
+            } else {
+                wdtCore.disableWindowSeconds = 5.0;
+                btn.textContent = "🎓 教学演示模式: 开启";
+                btn.style.backgroundColor = "#2d5a27";
+                btn.style.color = "#00ff9d";
+                btn.style.borderColor = "#00ff9d";
+                log("✅ 教学演示模式: 禁用窗口=5秒");
+            }
+        }
+
+        function updateStatus(text, active) {
+            const el = document.getElementById('statusIndicator');
+            el.textContent = `${active ? '🔴' : '⚫'} 看门狗${text}`;
+            if (active) {
+                el.className = 'status-indicator status-active';
+            } else {
+                el.className = 'status-indicator status-inactive';
+            }
+        }
+
+        function updateFeedStatus(canFeed, enabled, percent) {
+            const icon = document.getElementById('feedIcon');
+            const text = document.getElementById('feedText');
+            const reason = document.getElementById('feedReason');
+            const btn = document.querySelector('.btn-feed');
+            
+            if (enabled) {
+                icon.textContent = '🟢';
+                text.textContent = '喂狗有效';
+                text.style.color = '#00ff9d';
+                if (percent > 90) {
+                    reason.textContent = `⚠️ 位4=1 | 即将超时 (${percent}%)`;
+                    reason.style.color = '#ff0000';
+                } else {
+                    reason.textContent = '位4=1 (WDT活动中,请喂狗)';
+                    reason.style.color = '#00ff9d';
+                }
+                btn.disabled = false;
+                btn.style.backgroundColor = '#00ff9d';
+                btn.style.color = '#0f0f23';
+            } else {
+                icon.textContent = '⚫';
+                text.textContent = '喂狗无效';
+                text.style.color = '#888';
+                reason.textContent = '位4=0 (WDT未活动,0xA5被忽略)';
+                reason.style.color = '#888';
+                btn.disabled = false;
+                btn.style.backgroundColor = '#2a2a3e';
+                btn.style.color = '#666';
+            }
+        }
+
+        function drawCounterBar(percent) {
+            const canvas = document.getElementById('counterBarCanvas');
+            const container = document.getElementById('counterBarContainer');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+            
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            
+            const w = rect.width;
+            const h = rect.height;
+            
+            ctx.clearRect(0, 0, w, h);
+            
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.roundRect(10, 10, w - 20, h - 20, 5);
+            ctx.fill();
+            
+            const ledCount = 21;
+            const ledW = (w - 40) / ledCount;
+            const filled = Math.floor(percent / 100 * ledCount);
+            
+            for (let i = 0; i < ledCount; i++) {
+                const lx = 20 + i * ledW;
+                if (i < filled) {
+                    const r = i / ledCount;
+                    let color;
+                    if (r < 0.6) {
+                        const g = Math.floor(255 - r * 200);
+                        color = `rgb(0, ${g}, 100)`;
+                    } else {
+                        color = 'rgb(255, 50, 50)';
+                    }
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.roundRect(lx, 20, ledW - 2, h - 40, 3);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#28283c';
+                    ctx.beginPath();
+                    ctx.roundRect(lx, 20, ledW - 2, h - 40, 3);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function flashFeed() {
+            const container = document.getElementById('counterBarContainer');
+            container.classList.add('flash-feed');
+            setTimeout(() => {
+                container.classList.remove('flash-feed');
+            }, 200);
+        }
+
+        function flashReset() {
+            const canvas = document.getElementById('counterBarCanvas');
+            const container = document.getElementById('counterBarContainer');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+            
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(0, 0, rect.width, rect.height);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px Microsoft YaHei';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('⚠️ 系统复位', rect.width / 2, rect.height / 2);
+            
+            setTimeout(() => {
+                const percent = wdtCore.enabled ? (wdtCore.counter / calculateTimeout() * 100) : 0;
+                drawCounterBar(percent);
+            }, 300);
+        }
+
+        function onResetTriggered(reason) {
+            flashReset();
+            log(`⛔ ${reason}`);
+            document.getElementById('cmdResult').textContent = `⚠️ 系统复位: ${reason}`;
+            stopCountdown();
+        }
+
+        function runLoop() {
+            if (!wdtCore.running) return;
+            
+            const step = Math.max(1, Math.floor(wdtCore.speedFactor / 10));
+            wdtCore.totalSysclk += step;
+
+            let percent = 0;
+            let counter = 0;
+            let remaining = 0;
+            let canFeed = true;
+            let emitReset = null;
+
+            if (wdtCore.enabled) {
+                wdtCore.counter += step;
+                const n = wdtCore.wdtcnValue & 0x07;
+                const limit = Math.pow(4, 3 + n);
+
+                if (wdtCore.counter >= limit) {
+                    const reason = `WDT超时!计数器≥${limit}→强制复位`;
+                    resetWdt();
+                    percent = 0;
+                    counter = 0;
+                    remaining = limit;
+                    canFeed = true;
+                    emitReset = reason;
+                } else {
+                    percent = (wdtCore.counter / limit) * 100;
+                    counter = wdtCore.counter;
+                    remaining = limit - wdtCore.counter;
+                    canFeed = true;
+                }
+            } else {
+                const n = wdtCore.wdtcnValue & 0x07;
+                const limit = Math.pow(4, 3 + n);
+                percent = 0;
+                counter = wdtCore.counter;
+                remaining = limit;
+                canFeed = false;
+            }
+
+            const now = performance.now();
+            if (now - wdtCore.lastEmitTime >= 50) {
+                if (emitReset) {
+                    onResetTriggered(emitReset);
+                }
+                wdtCore.lastEmitTime = now;
+            }
+
+            const enabled = wdtCore.enabled;
+            if (!enabled) {
+                drawCounterBar(0);
+                document.getElementById('percentLabel').textContent = '⏸ 已冻结 (位4=0)';
+                document.getElementById('percentLabel').style.color = '#888';
+                document.getElementById('counterBarContainer').style.borderColor = '#555';
+            } else {
+                drawCounterBar(percent);
+                document.getElementById('percentLabel').textContent = `${percent.toFixed(2)}%`;
+                document.getElementById('counterBarContainer').style.borderColor = '#16213e';
+                if (percent > 90) {
+                    document.getElementById('percentLabel').style.color = '#ff0000';
+                } else if (percent > 70) {
+                    document.getElementById('percentLabel').style.color = '#ff9500';
+                } else {
+                    document.getElementById('percentLabel').style.color = '#00ff9d';
+                }
+            }
+
+            document.getElementById('lcdCounter').textContent = counter.toLocaleString();
+            document.getElementById('lcdSysclk').textContent = wdtCore.totalSysclk.toLocaleString();
+            document.getElementById('lcdRemain').textContent = remaining.toLocaleString();
+            updateFeedStatus(canFeed, enabled, percent);
+
+            const sleepTime = Math.max(5, 50 / wdtCore.speedFactor);
+            setTimeout(() => requestAnimationFrame(runLoop), sleepTime);
+        }
+
+        function startWdt() {
+            wdtCore.running = true;
+            resetWdt();
+            wdtCore.lastEmitTime = performance.now();
+            requestAnimationFrame(runLoop);
+        }
+
+        function stopWdt() {
+            wdtCore.running = false;
+        }
+
+        function runDemo1() {
+            log("=" .repeat(50));
+            log("🎬 演示1开始：位4=1 喂狗有效；位4=0 冻结不计时");
+            const currentBit4 = (wdtCore.wdtcnValue >> 4) & 1;
+
+            setTimeout(() => {
+                if (currentBit4 === 1) {
+                    log("▶ 步骤1: 位4=1→0 (WDT冻结，计数器停止，无法计时)");
+                    setBit4(false);
+                } else {
+                    log("▶ 步骤1: 当前位4=0，保持冻结状态");
+                }
+                setTimeout(() => {
+                    log("▶ 步骤2: 位4=0 时发送 0xA5 (硬件忽略，不会复位，无法喂狗)");
+                    sendCmd(0xA5);
+                    setTimeout(() => {
+                        log("▶ 步骤3: 位4=0→1 (WDT活动，计数器清零，重新计时)");
+                        setBit4(true);
+                        setTimeout(() => {
+                            log("▶ 步骤4: 位4=1 时发送 0xA5 (喂狗成功，计数器清零)");
+                            sendCmd(0xA5);
+                            log("✅ 演示1完成：位4控制WDT活动/冻结，决定喂狗是否有效");
+                            log("=" .repeat(50));
+                        }, 1000);
+                    }, 1000);
+                }, 1000);
+            }, 1000);
+        }
+
+        function runDemo2() {
+            log("=" .repeat(50));
+            log("🎬 演示2开始：0xDE → 0xAD 禁止序列（需在窗口期内完成）");
+
+            setTimeout(() => {
+                if (!wdtCore.enabled) {
+                    log("▶ 预备: WDT已停止，先置位4=1");
+                    setBit4(true);
+                    setTimeout(step1_5, 500);
+                } else {
+                    step1_5();
+                }
+            }, 1000);
+
+            function step1_5() {
+                log("▶ 步骤1: 发送 0xDE 启动禁止序列");
+                sendCmd(0xDE);
+                setTimeout(() => {
+                    log("▶ 步骤2: 窗口期内发送 0xAD 完成禁止");
+                    sendCmd(0xAD);
+                    log("✅ 演示2完成：0xDE→0xAD 必须在窗口期内完成");
+                    log("=" .repeat(50));
+                }, 1200);
+            }
+        }
+
+        function runDemo3() {
+            log("=" .repeat(50));
+            log("🎬 演示3开始：0xFF启动，位7变为1，禁止失效");
+
+            setTimeout(() => {
+                if (!((wdtCore.wdtcnValue >> 7) & 1)) {
+                    log("▶ 步骤1: 发送 0xFF 锁定 WDTCN (位7=1)");
+                    sendCmd(0xFF);
+                } else {
+                    log("▶ 步骤1: 位7已是1，保持锁定");
+                }
+                setTimeout(() => {
+                    log("▶ 步骤2: 尝试发送 0xDE (位7=1时硬件忽略)");
+                    sendCmd(0xDE);
+                    setTimeout(() => {
+                        log("▶ 步骤3: 尝试发送 0xAD (同样被硬件忽略)");
+                        sendCmd(0xAD);
+                        setTimeout(() => {
+                            log("▶ 步骤4: 位7已锁定，软件无法清0！");
+                            log("💡 必须点击【MCU复位】按钮才能解除锁定");
+                            log("✅ 演示3完成：0xFF锁定禁止失效");
+                            log("=" .repeat(50));
+                        }, 1000);
+                    }, 1000);
+                }, 1000);
+            }, 1000);
+        }
+
+        function runDemo4() {
+            log("=" .repeat(50));
+            log("🎬 演示4开始：修改超时间隔（位2-0）");
+            const timeouts = [
+                [0, "64周期"],
+                [3, "16,384周期"],
+                [7, "1,048,576周期"]
+            ];
+
+            timeouts.forEach(([val, desc], i) => {
+                setTimeout(() => {
+                    log(`▶ 设置位2-0=${val.toString(2).padStart(3,'0')} → 超时阈值: ${desc}`);
+                    setTimeoutBits(val);
+                    updateWdtcnDisplay();
+                }, 800 + i * 1200);
+            });
+
+            setTimeout(() => {
+                log("✅ 演示4完成：位2-0控制超时阈值 000~111");
+                log("=" .repeat(50));
+            }, 800 + timeouts.length * 1200);
+        }
+
+        function init() {
+            initBitDisplay();
+            initBitControls();
+            updateWdtcnDisplay();
+            log("系统初始化 [WDTCN=0x17, SYSCLK=24MHz, 教学演示模式=5秒窗口]");
+            startWdt();
+            
+            window.addEventListener('resize', () => {
+                const percent = wdtCore.enabled ? (wdtCore.counter / calculateTimeout() * 100) : 0;
+                drawCounterBar(percent);
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
